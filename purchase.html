@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Add Purchase</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      background: #0f172a;
+      color: white;
+    }
+
+    .sidebar {
+      width: 240px;
+      min-height: 100vh;
+      background: #111827;
+      padding: 25px 20px;
+    }
+
+    .sidebar h2 { margin-bottom: 40px; }
+
+    .sidebar a {
+      display: block;
+      padding: 12px;
+      text-decoration: none;
+      color: #cbd5e1;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      transition: 0.2s;
+    }
+
+    .sidebar a:hover,
+    .sidebar a.active {
+      background: #1f2937;
+      color: white;
+    }
+
+    .main { flex: 1; padding: 35px; }
+
+    h1 { margin-bottom: 25px; }
+
+    .form-group { margin-bottom: 15px; }
+
+    input, select {
+      width: 100%;
+      padding: 10px;
+      border-radius: 6px;
+      border: none;
+      margin-top: 5px;
+    }
+
+    button {
+      padding: 10px 20px;
+      border-radius: 6px;
+      border: none;
+      background: #3b82f6;
+      color: white;
+      cursor: pointer;
+      margin-top: 15px;
+    }
+
+    table {
+      width: 100%;
+      margin-top: 20px;
+      border-collapse: collapse;
+      background: #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    th, td {
+      padding: 12px;
+      border-bottom: 1px solid #334155;
+    }
+
+    tr:hover { background: #334155; }
+
+    .lot-total-box {
+  margin-top: 15px;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: right;
+  padding-right: 10px;
+}
+
+  </style>
+</head>
+
+<body>
+
+<div class="sidebar">
+  <h2>Stock System</h2>
+  <a href="index.html">Dashboard</a>
+  <a href="purchase.html">Add Purchase</a>
+  <a href="stock.html">Stock</a>
+  <a href="reports.html">Reports</a>
+  <a href="add_supplier.html">Manage Suppliers</a>
+  <a href="add_product.html">Manage Products</a>
+  <a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="main">
+
+<h1>Add Purchase</h1>
+
+<div class="form-group">
+  <label>Supplier</label>
+  <select id="supplierSelect"></select>
+</div>
+
+<div class="form-group">
+  <label>Date</label>
+  <input type="date" id="lotDate">
+</div>
+
+<hr>
+
+<h3>Add Items</h3>
+
+<table id="itemsTable">
+  <thead>
+    <tr>
+      <th>Product</th>
+      <th>Quantity</th>
+      <th>Price</th>
+      <th>Total</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+
+<div class="lot-total-box">
+  Lot Total: ₹ <span id="lotTotal">0</span>
+</div>
+
+<button onclick="addRow()">Add Item</button>
+<br><br>
+<button onclick="savePurchase()">Save Purchase</button>
+
+</div>
+
+<script>
+
+const SUPABASE_URL = "https://tchinqofbigelrtnxuuk.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjaGlucW9mYmlnZWxydG54dXVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MDk2MzgsImV4cCI6MjA4NjM4NTYzOH0.PTI9JgUi5Seqwea4tRLNcgkKzY3GpSv1gh8NBrCK_nU";
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* Protect Page */
+async function protectPage() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+  if (!user) window.location.replace("login.html");
+}
+protectPage();
+
+/* Logout */
+async function logout() {
+  await supabaseClient.auth.signOut();
+  window.location.replace("login.html");
+}
+
+let productsList = [];
+
+/* Auto set today's date */
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("lotDate").valueAsDate = new Date();
+});
+
+/* Load Suppliers */
+async function loadSuppliers() {
+  const { data } = await supabaseClient
+    .from("suppliers")
+    .select("*")
+    .order("name");
+
+  const select = document.getElementById("supplierSelect");
+  select.innerHTML = "";
+
+  data.forEach(s => {
+    select.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+  });
+}
+
+/* Load Products */
+async function loadProducts() {
+  const { data } = await supabaseClient
+    .from("product_variants")
+    .select(`
+      id,
+      volume_ml,
+      products(name, brand)
+    `);
+
+  productsList = data;
+  addRow();
+}
+
+/* Add Row */
+function addRow() {
+
+  const tbody = document.querySelector("#itemsTable tbody");
+
+  let productOptions = productsList.map(p =>
+    `<option value="${p.id}">
+      ${p.products.name} (${p.products.brand}) - ${p.volume_ml}ml
+     </option>`
+  ).join("");
+
+  const row = document.createElement("tr");
+
+  row.innerHTML = `
+    <td><select onchange="focusQty(this)">${productOptions}</select></td>
+    <td>
+      <input type="number" min="0" value="" 
+        oninput="calculateRow(this)" 
+        onkeydown="handleEnter(event, 'qty')">
+    </td>
+    <td>
+      <input type="number" min="0" value="" 
+        oninput="calculateRow(this)" 
+        onkeydown="handleEnter(event, 'price')">
+    </td>
+    <td class="rowTotal">0</td>
+    <td><button onclick="removeRow(this)">Remove</button></td>
+  `;
+
+  tbody.appendChild(row);
+}
+
+/* Remove Row */
+function removeRow(btn) {
+  btn.closest('tr').remove();
+  calculateLotTotal();
+}
+
+/* Focus quantity after product select */
+function focusQty(select) {
+  const row = select.closest("tr");
+  row.children[1].querySelector("input").focus();
+}
+
+/* Keyboard Flow */
+function handleEnter(e, type) {
+  if (e.key === "Enter") {
+    e.preventDefault();
+
+    const row = e.target.closest("tr");
+
+    if (type === "qty") {
+      row.children[2].querySelector("input").focus();
+    } else {
+      calculateRow(e.target);
+      addRow();
+    }
+  }
+}
+
+/* Calculate row total */
+function calculateRow(input) {
+  const row = input.closest("tr");
+  const qty = parseFloat(row.children[1].querySelector("input").value) || 0;
+  const price = parseFloat(row.children[2].querySelector("input").value) || 0;
+  row.querySelector(".rowTotal").textContent = (qty * price).toLocaleString();
+  calculateLotTotal();
+}
+
+/* Calculate Lot Total */
+function calculateLotTotal() {
+  const rows = document.querySelectorAll("#itemsTable tbody tr");
+  let total = 0;
+
+  rows.forEach(row => {
+    const value = row.querySelector(".rowTotal").textContent.replace(/,/g, '');
+    total += parseFloat(value) || 0;
+  });
+
+  document.getElementById("lotTotal").textContent = total.toLocaleString();
+}
+
+/* Save Purchase */
+async function savePurchase() {
+
+  const supplierId = document.getElementById("supplierSelect").value;
+  const lotDate = document.getElementById("lotDate").value;
+
+  if (!supplierId || !lotDate) {
+    alert("Please fill all details.");
+    return;
+  }
+
+  const rows = document.querySelectorAll("#itemsTable tbody tr");
+
+  let validRows = [];
+
+  rows.forEach(row => {
+    const variantId = row.children[0].querySelector("select").value;
+    const qty = parseFloat(row.children[1].querySelector("input").value) || 0;
+    const price = parseFloat(row.children[2].querySelector("input").value) || 0;
+
+    if (qty > 0 && price > 0) {
+      validRows.push({ variantId, qty, price });
+    }
+  });
+
+  if (validRows.length === 0) {
+    alert("Add at least one valid item.");
+    return;
+  }
+
+  const { data: lotData, error: lotError } = await supabaseClient
+    .from("lots")
+    .insert([{ supplier_id: supplierId, date: lotDate }])
+    .select();
+
+  if (lotError) {
+    alert(lotError.message);
+    return;
+  }
+
+  const lotId = lotData[0].id;
+
+  for (let item of validRows) {
+    await supabaseClient
+      .from("purchase_items")
+      .insert([{
+        lot_id: lotId,
+        variant_id: item.variantId,
+        quantity: item.qty,
+        price: item.price
+      }]);
+  }
+
+  alert("Purchase Saved! Lot Number: " + lotId);
+
+  document.querySelector("#itemsTable tbody").innerHTML = "";
+  document.getElementById("lotTotal").textContent = "0";
+  addRow();
+}
+
+loadSuppliers();
+loadProducts();
+
+</script>
+
+</body>
+</html>

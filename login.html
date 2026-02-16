@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Login</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Supabase UMD -->
+  <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
+  <style>
+    body {
+      font-family: Arial;
+      padding: 50px;
+      background: #0f172a;
+      color: white;
+    }
+
+    input {
+      padding: 10px;
+      border-radius: 6px;
+      border: none;
+      width: 250px;
+    }
+
+    button {
+      padding: 10px 20px;
+      border-radius: 6px;
+      border: none;
+      background: #3b82f6;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+
+<body>
+
+<h2>Login</h2>
+
+<input type="email" id="email" placeholder="Email"><br><br>
+<input type="password" id="password" placeholder="Password"><br><br>
+
+<button id="loginBtn" onclick="login()">Login</button>
+
+<script>
+
+const SUPABASE_URL = "https://tchinqofbigelrtnxuuk.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjaGlucW9mYmlnZWxydG54dXVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MDk2MzgsImV4cCI6MjA4NjM4NTYzOH0.PTI9JgUi5Seqwea4tRLNcgkKzY3GpSv1gh8NBrCK_nU";
+
+
+const supabaseClient = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+/* 🔐 Redirect if already logged in */
+async function checkSession() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  if (user) {
+    window.location.replace("index.html");
+  }
+}
+
+checkSession();
+
+/* Allow Enter key login */
+document.addEventListener("keypress", function(event) {
+  if (event.key === "Enter") {
+    login();
+  }
+});
+
+/* Login */
+async function login() {
+
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value.trim();
+  const btn = document.getElementById("loginBtn");
+
+  if (!email || !password) {
+    alert("Please enter email and password.");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerText = "Logging in...";
+
+  const { error } = await supabaseClient.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    alert(error.message);
+    btn.disabled = false;
+    btn.innerText = "Login";
+  } else {
+    window.location.replace("index.html");
+  }
+}
+
+</script>
+
+</body>
+</html>

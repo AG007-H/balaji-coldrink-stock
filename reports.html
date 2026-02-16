@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Purchase Reports</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      background: #0f172a;
+      color: white;
+    }
+
+    .sidebar {
+      width: 240px;
+      min-height: 100vh;
+      background: #111827;
+      padding: 25px 20px;
+    }
+
+    .sidebar h2 { margin-bottom: 40px; }
+
+    .sidebar a {
+      display: block;
+      padding: 12px;
+      text-decoration: none;
+      color: #cbd5e1;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      transition: 0.2s;
+    }
+
+    .sidebar a:hover,
+    .sidebar a.active {
+      background: #1f2937;
+      color: white;
+    }
+
+    .main { flex: 1; padding: 35px; }
+
+    h1 { margin-bottom: 25px; }
+
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    input, select, button {
+      padding: 10px;
+      border-radius: 6px;
+      border: none;
+    }
+
+    button {
+      background: #3b82f6;
+      color: white;
+      cursor: pointer;
+    }
+
+    .reset-btn {
+      background: #ef4444;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 20px;
+    }
+
+    th {
+      background: #111827;
+      padding: 15px;
+      text-align: left;
+    }
+
+    td {
+      padding: 15px;
+      border-bottom: 1px solid #334155;
+    }
+
+    tr:hover { background: #334155; }
+
+    .total-box {
+      margin-top: 20px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    #lotModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      justify-content: center;
+      align-items: center;
+    }
+
+    .modal-content {
+      background: #1e293b;
+      padding: 25px;
+      width: 90%;
+      max-width: 800px;
+      border-radius: 10px;
+      max-height: 90vh;
+      overflow: auto;
+    }
+
+    .close-btn {
+      background: #ef4444;
+      margin-top: 15px;
+    }
+
+    .lot-link {
+      color: #3b82f6;
+      cursor: pointer;
+      font-weight: 600;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="sidebar">
+  <h2>Stock System</h2>
+  <a href="index.html">Dashboard</a>
+  <a href="purchase.html">Add Purchase</a>
+  <a href="stock.html">Stock</a>
+  <a href="reports.html">Reports</a>
+  <a href="add_supplier.html">Manage Suppliers</a>
+  <a href="add_product.html">Manage Products</a>
+  <a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="main">
+
+<h1>Purchase Reports</h1>
+
+<div class="filters">
+
+  <div>
+    <label>Lot Number</label>
+    <input type="number" id="lotNumber" placeholder="Enter Lot ID">
+  </div>
+
+  <div>
+    <label>From Date</label>
+    <input type="date" id="fromDate">
+  </div>
+
+  <div>
+    <label>To Date</label>
+    <input type="date" id="toDate">
+  </div>
+
+  <div>
+    <label>Supplier</label>
+    <select id="supplierSelect">
+      <option value="">All Suppliers</option>
+    </select>
+  </div>
+
+  <div>
+    <label>Product</label>
+    <select id="productSelect">
+      <option value="">All Products</option>
+    </select>
+  </div>
+
+  <div>
+    <label>&nbsp;</label>
+    <button onclick="loadReports()">Search</button>
+  </div>
+
+  <div>
+    <label>&nbsp;</label>
+    <button class="reset-btn" onclick="resetFilters()">Reset</button>
+  </div>
+
+</div>
+
+<table>
+  <thead>
+    <tr>
+      <th>Lot</th>
+      <th>Date</th>
+      <th>Supplier</th>
+      <th>Product</th>
+      <th>Variant</th>
+      <th>Quantity</th>
+      <th>Total</th>
+      <th>Invoice</th>
+    </tr>
+  </thead>
+  <tbody id="reportTable"></tbody>
+</table>
+
+<div class="total-box">
+  Grand Total: ₹ <span id="grandTotal">0</span>
+</div>
+
+</div>
+
+<!-- Lot Detail Modal -->
+<div id="lotModal">
+  <div class="modal-content">
+    <h2 id="lotTitle"></h2>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Variant</th>
+          <th>Quantity</th>
+          <th>Price</th>
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody id="lotDetailTable"></tbody>
+    </table>
+
+    <div class="total-box">
+      Lot Total: ₹ <span id="lotGrandTotal">0</span>
+    </div>
+
+    <button class="close-btn" onclick="closeLotModal()">Close</button>
+  </div>
+</div>
+
+<script>
+
+const SUPABASE_URL = "https://tchinqofbigelrtnxuuk.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjaGlucW9mYmlnZWxydG54dXVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MDk2MzgsImV4cCI6MjA4NjM4NTYzOH0.PTI9JgUi5Seqwea4tRLNcgkKzY3GpSv1gh8NBrCK_nU";
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+async function protectPage() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+  if (!user) window.location.replace("login.html");
+}
+protectPage();
+
+async function logout() {
+  await supabaseClient.auth.signOut();
+  window.location.replace("login.html");
+}
+
+async function loadSuppliers() {
+  const { data } = await supabaseClient
+    .from("suppliers")
+    .select("*")
+    .order("name");
+
+  const select = document.getElementById("supplierSelect");
+  select.innerHTML = '<option value="">All Suppliers</option>';
+
+  data.forEach(s => {
+    select.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+  });
+}
+
+async function loadProducts() {
+  const { data } = await supabaseClient
+    .from("products")
+    .select("*")
+    .order("name");
+
+  const select = document.getElementById("productSelect");
+  select.innerHTML = '<option value="">All Products</option>';
+
+  data.forEach(p => {
+    select.innerHTML += `<option value="${p.id}">${p.name} (${p.brand})</option>`;
+  });
+}
+
+function resetFilters() {
+  document.getElementById("lotNumber").value = "";
+  document.getElementById("fromDate").value = "";
+  document.getElementById("toDate").value = "";
+  document.getElementById("supplierSelect").value = "";
+  document.getElementById("productSelect").value = "";
+  loadReports();
+}
+
+async function loadReports() {
+
+  const lotNumber = document.getElementById("lotNumber").value;
+  const fromDate = document.getElementById("fromDate").value;
+  const toDate = document.getElementById("toDate").value;
+  const supplierId = document.getElementById("supplierSelect").value;
+  const productId = document.getElementById("productSelect").value;
+
+  let query = supabaseClient
+    .from("purchase_items")
+    .select(`
+      lot_id,
+      quantity,
+      total,
+      lots(id, date, supplier_id, suppliers(name)),
+      product_variants(id, volume_ml, product_id, products(id, name, brand))
+    `);
+
+  if (lotNumber) query = query.eq("lot_id", lotNumber);
+  if (fromDate) query = query.gte("lots.date", fromDate);
+  if (toDate) query = query.lte("lots.date", toDate);
+  if (supplierId) query = query.eq("lots.supplier_id", supplierId);
+  if (productId) query = query.eq("product_variants.product_id", productId);
+
+  const { data, error } = await query;
+
+  if (error) {
+    alert("Error loading reports");
+    return;
+  }
+
+  const tbody = document.getElementById("reportTable");
+  tbody.innerHTML = "";
+
+  let grandTotal = 0;
+
+  data.forEach(item => {
+
+    const lotId = item.lot_id;
+    const lotDate = item.lots?.date;
+    const supplierName = item.lots?.suppliers?.name;
+    const productName = item.product_variants?.products?.name;
+    const brand = item.product_variants?.products?.brand;
+    const volume = item.product_variants?.volume_ml;
+    const qty = item.quantity;
+    const total = parseFloat(item.total);
+
+    grandTotal += total;
+
+    tbody.innerHTML += `
+      <tr>
+        <td class="lot-link" onclick="openLotDetail(${lotId})">${lotId}</td>
+        <td>${lotDate}</td>
+        <td>${supplierName}</td>
+        <td>${productName} (${brand})</td>
+        <td>${volume} ml</td>
+        <td>${qty}</td>
+        <td>₹ ${total.toLocaleString()}</td>
+        <td>
+          <button onclick="openInvoice(${lotId})">View Invoice</button>
+        </td>
+      </tr>
+    `;
+  });
+
+  document.getElementById("grandTotal").innerText =
+    grandTotal.toLocaleString();
+}
+
+function openInvoice(lotId) {
+  window.open(`invoice.html?lot=${lotId}`, "_blank");
+}
+
+async function openLotDetail(lotId) {
+
+  const { data } = await supabaseClient
+    .from("purchase_items")
+    .select(`
+      quantity,
+      price,
+      total,
+      product_variants(volume_ml, products(name, brand)),
+      lots(date, suppliers(name))
+    `)
+    .eq("lot_id", lotId);
+
+  if (!data.length) return;
+
+  const lotDate = data[0].lots?.date;
+  const supplier = data[0].lots?.suppliers?.name;
+
+  document.getElementById("lotTitle").innerText =
+    `Lot #${lotId} | ${supplier} | ${lotDate}`;
+
+  const tbody = document.getElementById("lotDetailTable");
+  tbody.innerHTML = "";
+
+  let grandTotal = 0;
+
+  data.forEach(item => {
+
+    const product = item.product_variants?.products?.name;
+    const brand = item.product_variants?.products?.brand;
+    const volume = item.product_variants?.volume_ml;
+    const qty = item.quantity;
+    const price = item.price;
+    const total = parseFloat(item.total);
+
+    grandTotal += total;
+
+    tbody.innerHTML += `
+      <tr>
+        <td>${product} (${brand})</td>
+        <td>${volume} ml</td>
+        <td>${qty}</td>
+        <td>₹ ${price}</td>
+        <td>₹ ${total.toLocaleString()}</td>
+      </tr>
+    `;
+  });
+
+  document.getElementById("lotGrandTotal").innerText =
+    grandTotal.toLocaleString();
+
+  document.getElementById("lotModal").style.display = "flex";
+}
+
+function closeLotModal() {
+  document.getElementById("lotModal").style.display = "none";
+}
+
+loadSuppliers();
+loadProducts();
+loadReports();
+
+</script>
+
+</body>
+</html>

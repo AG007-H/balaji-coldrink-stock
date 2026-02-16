@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Stock Overview</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      background: #0f172a;
+      color: white;
+    }
+
+    .sidebar {
+      width: 240px;
+      min-height: 100vh;
+      background: #111827;
+      padding: 25px 20px;
+    }
+
+    .sidebar h2 {
+      margin-bottom: 40px;
+    }
+
+    .sidebar a {
+      display: block;
+      padding: 12px;
+      text-decoration: none;
+      color: #cbd5e1;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      transition: 0.2s;
+    }
+
+    .sidebar a:hover,
+    .sidebar a.active {
+      background: #1f2937;
+      color: white;
+    }
+
+    .main {
+      flex: 1;
+      padding: 35px;
+    }
+
+    h1 {
+      margin-bottom: 25px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    th {
+      background: #111827;
+      padding: 15px;
+      text-align: left;
+    }
+
+    td {
+      padding: 15px;
+      border-bottom: 1px solid #334155;
+    }
+
+    tr:hover {
+      background: #334155;
+    }
+
+    .low-stock {
+      color: #f87171;
+      font-weight: 600;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="sidebar">
+  <h2>Stock System</h2>
+  <a href="index.html">Dashboard</a>
+  <a href="purchase.html">Add Purchase</a>
+  <a href="stock.html">Stock</a>
+  <a href="reports.html">Reports</a>
+  <a href="add_supplier.html">Manage Suppliers</a>
+  <a href="add_product.html">Manage Products</a>
+  <a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="main">
+
+<h1>Stock Overview</h1>
+
+<table>
+  <thead>
+    <tr>
+      <th>Product</th>
+      <th>Variant</th>
+      <th>Total Stock</th>
+    </tr>
+  </thead>
+  <tbody id="stockTable"></tbody>
+</table>
+
+</div>
+
+<script>
+
+const SUPABASE_URL = "https://tchinqofbigelrtnxuuk.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjaGlucW9mYmlnZWxydG54dXVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MDk2MzgsImV4cCI6MjA4NjM4NTYzOH0.PTI9JgUi5Seqwea4tRLNcgkKzY3GpSv1gh8NBrCK_nU";
+
+const supabaseClient = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+/* Protect Page */
+async function protectPage() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  if (!user) {
+    window.location.replace("login.html");
+    return;
+  }
+
+  loadStock();
+}
+protectPage();
+
+/* Logout */
+async function logout() {
+  await supabaseClient.auth.signOut();
+  window.location.replace("login.html");
+}
+
+/* Load Stock */
+async function loadStock() {
+
+  const { data, error } = await supabaseClient
+    .from("purchase_items")
+    .select(`
+      quantity,
+      product_variants(
+        volume_ml,
+        products(name, brand)
+      )
+    `);
+
+  if (error) {
+    console.error(error);
+    alert("Error loading stock");
+    return;
+  }
+
+  let stockMap = {};
+
+  data.forEach(item => {
+
+    const productName = item.product_variants?.products?.name;
+    const brand = item.product_variants?.products?.brand;
+    const volume = item.product_variants?.volume_ml;
+    const qty = parseInt(item.quantity) || 0;
+
+    if (!productName || !volume) return;
+
+    const key = productName + "_" + brand + "_" + volume;
+
+    if (!stockMap[key]) {
+      stockMap[key] = {
+        name: productName,
+        brand: brand,
+        volume: volume,
+        total: 0
+      };
+    }
+
+    stockMap[key].total += qty;
+  });
+
+  renderTable(stockMap);
+}
+
+/* Render Table */
+function renderTable(stockMap) {
+
+  const tbody = document.getElementById("stockTable");
+  tbody.innerHTML = "";
+
+  Object.values(stockMap).forEach(item => {
+
+    const lowStockClass = item.total < 50 ? "low-stock" : "";
+
+    tbody.innerHTML += `
+      <tr>
+        <td>${item.name} (${item.brand})</td>
+        <td>${item.volume} ml</td>
+        <td class="${lowStockClass}">${item.total}</td>
+      </tr>
+    `;
+  });
+}
+
+</script>
+
+
+</body>
+</html>

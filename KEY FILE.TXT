@@ -1,0 +1,2 @@
+const SUPABASE_URL = "https://tchinqofbigelrtnxuuk.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjaGlucW9mYmlnZWxydG54dXVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MDk2MzgsImV4cCI6MjA4NjM4NTYzOH0.PTI9JgUi5Seqwea4tRLNcgkKzY3GpSv1gh8NBrCK_nU";

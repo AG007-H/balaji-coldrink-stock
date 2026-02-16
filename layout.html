@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Stock System</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+
+  <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Inter', sans-serif;
+      display: flex;
+      background: #0f172a;
+      color: white;
+    }
+
+    .sidebar {
+      width: 240px;
+      min-height: 100vh;
+      background: #111827;
+      padding: 25px 20px;
+    }
+
+    .sidebar h2 {
+      margin-bottom: 40px;
+    }
+
+    .sidebar a {
+      display: block;
+      padding: 12px;
+      text-decoration: none;
+      color: #cbd5e1;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      transition: 0.2s;
+    }
+
+    .sidebar a:hover,
+    .sidebar a.active {
+      background: #1f2937;
+      color: white;
+    }
+
+    .main {
+      flex: 1;
+      padding: 30px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+    }
+
+    button {
+      padding: 8px 16px;
+      border-radius: 6px;
+      border: none;
+      background: #3b82f6;
+      color: white;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="sidebar">
+  <h2>Stock System</h2>
+  <a href="index.html">Dashboard</a>
+  <a href="purchase.html">Add Purchase</a>
+  <a href="stock.html">Stock</a>
+  <a href="reports.html">Reports</a>
+  <a href="add_supplier.html">Manage Suppliers</a>
+  <a href="add_product.html">Manage Products</a>
+  <a href="#" onclick="logout()">Logout</a>
+</div>
+
+<div class="main">
+
+  <div class="topbar">
+    <h1 id="pageTitle">Page Title</h1>
+  </div>
+
+  <!-- PAGE CONTENT GOES BELOW THIS LINE -->
+
+  <div id="pageContent">
+    <!-- Insert content here -->
+  </div>
+
+</div>
+
+<script>
+
+const SUPABASE_URL = "https://tchinqofbigelrtnxuuk.supabase.co";
+const SUPABASE_KEY = "YOUR_REAL_ANON_KEY_HERE";
+
+const supabaseClient = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+/* 🔐 Protect Page */
+async function protectPage() {
+  const { data: { user } } = await supabaseClient.auth.getUser();
+
+  if (!user) {
+    window.location.replace("login.html");
+    return;
+  }
+}
+
+protectPage();
+
+/* 🚪 Logout */
+async function logout() {
+  await supabaseClient.auth.signOut();
+  window.location.replace("login.html");
+}
+
+/* Highlight Active Link */
+document.querySelectorAll(".sidebar a").forEach(link => {
+  if (link.href === window.location.href) {
+    link.classList.add("active");
+  }
+});
+
+</script>
+
+</body>
+</html>

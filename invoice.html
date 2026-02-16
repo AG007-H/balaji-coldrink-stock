@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Lot Invoice</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f8fafc;
+      margin: 0;
+      padding: 40px;
+      color: #111;
+    }
+
+    .invoice-box {
+      max-width: 900px;
+      margin: auto;
+      background: white;
+      padding: 40px;
+      border-radius: 12px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 30px;
+      border-bottom: 2px solid #e5e7eb;
+      padding-bottom: 15px;
+    }
+
+    .company-name {
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .company-sub {
+      font-size: 14px;
+      opacity: 0.7;
+      margin-top: 4px;
+    }
+
+    .invoice-title {
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .info {
+      margin-bottom: 30px;
+      line-height: 1.6;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+
+    th, td {
+      padding: 12px;
+      border-bottom: 1px solid #ddd;
+      text-align: left;
+    }
+
+    th {
+      background: #f1f5f9;
+      font-weight: 600;
+    }
+
+    .grand-total {
+      text-align: right;
+      font-size: 20px;
+      margin-top: 20px;
+      font-weight: 700;
+    }
+
+    .print-btn {
+      margin-top: 30px;
+      padding: 10px 20px;
+      border: none;
+      background: #2563eb;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .back-btn {
+      margin-top: 10px;
+      padding: 8px 16px;
+      border: none;
+      background: #64748b;
+      color: white;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    @media print {
+      .print-btn,
+      .back-btn {
+        display: none;
+      }
+
+      body {
+        background: white;
+        padding: 0;
+      }
+
+      .invoice-box {
+        box-shadow: none;
+        border-radius: 0;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="invoice-box">
+
+  <div class="header">
+    <div>
+      <div class="company-name">
+        Balaji Cold Drinks
+      </div>
+      <div class="company-sub">
+        Authorized Beverage Distributor
+      </div>
+    </div>
+
+    <div class="invoice-title">
+      Purchase Invoice
+    </div>
+  </div>
+
+  <div class="info">
+    <div><strong>Lot ID:</strong> <span id="lotId"></span></div>
+    <div><strong>Date:</strong> <span id="lotDate"></span></div>
+    <div><strong>Supplier:</strong> <span id="supplierName"></span></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Product</th>
+        <th>Variant</th>
+        <th>Quantity</th>
+        <th>Rate</th>
+        <th>Total</th>
+      </tr>
+    </thead>
+    <tbody id="invoiceTable"></tbody>
+  </table>
+
+  <div class="grand-total">
+    Grand Total: ₹ <span id="grandTotal">0</span>
+  </div>
+
+  <button class="print-btn" onclick="window.print()">
+    Print Invoice
+  </button>
+
+  <br>
+
+  <button class="back-btn" onclick="window.close()">
+    Close
+  </button>
+
+</div>
+
+<script>
+
+const SUPABASE_URL = "https://tchinqofbigelrtnxuuk.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjaGlucW9mYmlnZWxydG54dXVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA4MDk2MzgsImV4cCI6MjA4NjM4NTYzOH0.PTI9JgUi5Seqwea4tRLNcgkKzY3GpSv1gh8NBrCK_nU"; // keep your original key here
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const params = new URLSearchParams(window.location.search);
+const lotId = params.get("lot");
+
+if (!lotId) {
+  alert("Invalid Invoice");
+  window.close();
+}
+
+async function loadInvoice() {
+
+  const { data, error } = await supabaseClient
+    .from("purchase_items")
+    .select(`
+      quantity,
+      price,
+      total,
+      lots(id, date, suppliers(name)),
+      product_variants(volume_ml, products(name, brand))
+    `)
+    .eq("lot_id", lotId);
+
+  if (error) {
+    console.error(error);
+    alert("Error loading invoice");
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    alert("No data found");
+    return;
+  }
+
+  document.getElementById("lotId").innerText = lotId;
+  document.getElementById("lotDate").innerText = data[0].lots?.date;
+  document.getElementById("supplierName").innerText =
+    data[0].lots?.suppliers?.name;
+
+  const tbody = document.getElementById("invoiceTable");
+  tbody.innerHTML = "";
+
+  let grandTotal = 0;
+
+  data.forEach(item => {
+
+    const product = item.product_variants?.products?.name;
+    const brand = item.product_variants?.products?.brand;
+    const volume = item.product_variants?.volume_ml;
+    const qty = item.quantity;
+    const rate = item.price;
+    const total = parseFloat(item.total);
+
+    grandTotal += total;
+
+    tbody.innerHTML += `
+      <tr>
+        <td>${product} (${brand})</td>
+        <td>${volume} ml</td>
+        <td>${qty}</td>
+        <td>₹ ${rate}</td>
+        <td>₹ ${total.toLocaleString()}</td>
+      </tr>
+    `;
+  });
+
+  document.getElementById("grandTotal").innerText =
+    grandTotal.toLocaleString();
+}
+
+loadInvoice();
+
+</script>
+
+</body>
+</html>
